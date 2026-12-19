@@ -1,0 +1,26 @@
+diff --git a/Lib/os.py b/Lib/os.py
+index 9bb00f4..03c26b4 100644
+--- a/Lib/os.py
++++ b/Lib/os.py
+@@ -1016,6 +1016,21 @@ def spawnlpe(mode, file, *args):
+ 
+     __all__.extend(["spawnlp", "spawnlpe"])
+ 
++# python-wasm: WASI has no system(3), so posix has no system(). The host
++# starts processes through posix_spawn, so run the command with /bin/sh -c
++# and return its wait status, as system(3) does.
++if not _exists("system") and _exists("posix_spawn") and _exists("waitpid"):
++    def system(command):
++        """Execute the command in a subshell."""
++        try:
++            pid = posix_spawn("/bin/sh", ["sh", "-c", command], environ)
++        except OSError:
++            # system(3) reports a shell that cannot run as exit status 127.
++            return 127 << 8
++        return waitpid(pid, 0)[1]
++
++    __all__.append("system")
++
+ # VxWorks has no user space shell provided. As a result, running
+ # command in a shell can't be supported.
+ if sys.platform != 'vxworks':
